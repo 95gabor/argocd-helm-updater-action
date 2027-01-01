@@ -12,21 +12,24 @@ color_red="\033[1;31m"
 color_green="\033[1;32m"
 color_reset="\033[0m"
 
+# Messages can contain values read from manifests. Line breaks are flattened and
+# backslash escapes are not interpreted, so a value cannot start a new log line
+# and be parsed by the runner as a workflow command (for example ::add-mask::).
 log_error() {
-  local message="$1"
+  local message="${1//[$'\r\n']/ }"
   if [ "$color_logs" = true ]; then
-    echo -e "${color_red}${message}${color_reset}"
+    printf '%b%s%b\n' "$color_red" "$message" "$color_reset"
   else
-    echo "$message"
+    printf '%s\n' "$message"
   fi
 }
 
 log_success() {
-  local message="$1"
+  local message="${1//[$'\r\n']/ }"
   if [ "$color_logs" = true ]; then
-    echo -e "${color_green}${message}${color_reset}"
+    printf '%b%s%b\n' "$color_green" "$message" "$color_reset"
   else
-    echo "$message"
+    printf '%s\n' "$message"
   fi
 }
 
@@ -236,6 +239,12 @@ find_depth_args=(-type f)
 if [ "$recursive" != true ]; then
   find_depth_args=(-maxdepth 1 -type f)
 fi
+
+# find parses a start path beginning with one of these characters as part of its
+# expression (for example "-delete"), so anchor such values to the current directory.
+case "$main_directory" in
+  [-\(\),!]*) main_directory="./${main_directory}" ;;
+esac
 
 # No eval: main_directory is passed as a single argument, so shell metacharacters
 # in the input cannot be executed.
